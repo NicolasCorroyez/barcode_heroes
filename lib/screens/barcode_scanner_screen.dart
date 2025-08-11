@@ -5,6 +5,7 @@ import '../services/character_generator_service.dart';
 import '../utils/colors.dart';
 import '../utils/validators.dart';
 import '../utils/constants.dart';
+import '../widgets/character_card.dart';
 
 class BarcodeScannerScreen extends StatefulWidget {
   final GameState gameState;
@@ -200,37 +201,16 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 120,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: GameColors.getRarityColorLight(character.rarity),
-                    borderRadius: BorderRadius.circular(
-                      GameConstants.borderRadius,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      character.name,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                SizedBox(
+                  width: 160,
+                  height: 220,
+                  child: CharacterCard(character: character, onTap: null),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Text(
-                  'Rareté: ${character.rarity.toString().split('.').last}',
+                  'Rareté : ${character.rarity.toString().split('.').last}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
-                Text('❤️ HP: ${character.maxHp}'),
-                Text('⚔️ Attaque: ${character.attack}'),
-                Text('🛡️ Défense: ${character.defense}'),
-                Text('⚡ Points d\'action: ${character.maxActionPoints}'),
-                Text('Type: ${character.type}'),
               ],
             ),
             actions: [

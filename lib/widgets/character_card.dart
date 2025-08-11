@@ -4,6 +4,7 @@ import '../models/character.dart';
 import '../utils/colors.dart';
 import '../utils/constants.dart';
 import '../services/pixel_art_generator.dart';
+import '../widgets/character_card.dart';
 
 class CharacterCard extends StatelessWidget {
   final Character character;

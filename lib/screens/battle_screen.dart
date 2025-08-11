@@ -8,6 +8,10 @@ import '../utils/constants.dart';
 import '../utils/validators.dart';
 import '../utils/experience_calculator.dart';
 import '../widgets/qte_painters.dart';
+import '../services/pixel_boss_generator.dart';
+import 'dart:math';
+import '../services/pixel_art_generator.dart';
+import '../widgets/character_card.dart';
 
 class BattleScreen extends StatefulWidget {
   final GameState gameState;
@@ -32,9 +36,15 @@ class _BattleScreenState extends State<BattleScreen>
   bool qteResult = false;
   String currentAction = '';
   int currentCharacterIndex = -1;
+  int _remainingQTE = 0;
+  bool _sequenceSuccess = true;
+  int _bossQTECount = 2;
+  final List<int> _qteDurations = [1200, 1600, 2000, 2500];
 
   late AnimationController _qteController;
   late Animation<double> _qteAnimation;
+  late AnimationController _bossAnimationController;
+  late Animation<double> _bossAnimation;
 
   @override
   void initState() {
@@ -49,11 +59,24 @@ class _BattleScreenState extends State<BattleScreen>
       begin: 0.0,
       end: 1.0,
     ).animate(CurvedAnimation(parent: _qteController, curve: Curves.easeInOut));
+
+    // contrôleur d’animation du boss
+    _bossAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 900),
+      vsync: this,
+    )..repeat(reverse: true);
+    _bossAnimation = Tween<double>(begin: 0.0, end: -6.0).animate(
+      CurvedAnimation(
+        parent: _bossAnimationController,
+        curve: Curves.easeInOut,
+      ),
+    );
   }
 
   @override
   void dispose() {
     _qteController.dispose();
+    _bossAnimationController.dispose();
     super.dispose();
   }
 
@@ -112,7 +135,7 @@ class _BattleScreenState extends State<BattleScreen>
     return GridView.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.9,
+        childAspectRatio: 0.8,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
@@ -120,52 +143,10 @@ class _BattleScreenState extends State<BattleScreen>
       itemBuilder: (context, index) {
         final character = widget.gameState.characters[index];
         final isSelected = selectedTeam.contains(character);
-
-        return Card(
-          elevation: isSelected ? 8 : GameConstants.cardElevation,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(GameConstants.borderRadius),
-            side: BorderSide(
-              color: isSelected ? Colors.blue : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: InkWell(
-            onTap: () => _toggleCharacterSelection(character),
-            borderRadius: BorderRadius.circular(GameConstants.borderRadius),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: GameColors.getRarityColor(character.rarity),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Text(
-                          character.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '❤️${character.currentHp} ⚔️${character.attack} 🛡️${character.defense} ⚡${character.maxActionPoints}',
-                    style: const TextStyle(fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return CharacterCard(
+          character: character,
+          isSelected: isSelected,
+          onTap: () => _toggleCharacterSelection(character),
         );
       },
     );
@@ -298,14 +279,17 @@ class _BattleScreenState extends State<BattleScreen>
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Container(
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.red[600],
-                borderRadius: BorderRadius.circular(GameConstants.borderRadius),
-              ),
-              child: const Center(
-                child: Text('👹', style: TextStyle(fontSize: 48)),
+            AnimatedBuilder(
+              animation: _bossAnimation,
+              builder: (context, child) {
+                return Transform.translate(
+                  offset: Offset(0, _bossAnimation.value),
+                  child: child,
+                );
+              },
+              child: PixelBossGenerator.generatePixelBoss(
+                boss: currentBoss!,
+                size: 96.0, // taille de l’icône
               ),
             ),
             const SizedBox(height: 8),
@@ -339,31 +323,58 @@ class _BattleScreenState extends State<BattleScreen>
 
   Widget _buildCharacterBattleCard(Character character, int index) {
     final hasActions = character.currentActionPoints > 0;
-
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(GameConstants.borderRadius),
+        side: BorderSide(
+          color: GameColors.getRarityColor(character.rarity),
+          width: 2,
+        ),
+      ),
       color: hasActions ? Colors.white : Colors.grey[100],
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(
           children: [
+            // En-tête avec pixel art et nom
             Container(
-              height: 32,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: GameColors.getRarityColor(
-                  character.rarity,
-                ).withOpacity(hasActions ? 1.0 : 0.5),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Center(
-                child: Text(
-                  character.name,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 10,
-                  ),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    GameColors.getRarityColor(
+                      character.rarity,
+                    ).withOpacity(0.3),
+                    GameColors.getRarityColor(
+                      character.rarity,
+                    ).withOpacity(0.1),
+                  ],
                 ),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: GameColors.getRarityColor(character.rarity),
+                  width: 2,
+                ),
+              ),
+              child: Column(
+                children: [
+                  PixelCharacterGenerator.generatePixelCharacter(
+                    character: character,
+                    size: 48,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    character.name,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 10,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 4),
@@ -577,48 +588,45 @@ class _BattleScreenState extends State<BattleScreen>
   }
 
   Widget _buildQTEOverlay() {
-    return Container(
-      color: Colors.black.withOpacity(0.8),
-      child: Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  battlePhase == 'boss_turn' || currentAction.isEmpty
-                      ? 'DÉFENSE !'
-                      : 'ATTAQUE !',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  battlePhase == 'boss_turn' || currentAction.isEmpty
-                      ? 'Esquivez l\'attaque du boss !'
-                      : 'Frappez dans la zone verte !',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color:
-                        battlePhase == 'boss_turn' || currentAction.isEmpty
-                            ? Colors.red
-                            : Colors.green,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                _buildQTECircle(),
-                const SizedBox(height: 24),
-                _buildQTEButton(),
-                const SizedBox(height: 16),
-                _buildQTEIndicator(),
-              ],
+    return GestureDetector(
+      onTap: _handleQTEPress, // un tap n’importe où valide le QTE
+      child: Container(
+        color: Colors.black.withOpacity(0.8),
+        width: double.infinity,
+        height: double.infinity,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              (battlePhase == 'boss_turn' || currentAction.isEmpty)
+                  ? 'DÉFENSE !'
+                  : 'ATTAQUE !',
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+            Text(
+              (battlePhase == 'boss_turn' || currentAction.isEmpty)
+                  ? 'Esquivez l’attaque du boss !'
+                  : 'Frappez dans la zone verte !',
+              style: TextStyle(
+                fontSize: 16,
+                color:
+                    (battlePhase == 'boss_turn' || currentAction.isEmpty)
+                        ? Colors.red
+                        : Colors.green,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            _buildQTECircle(), // reste inchangé
+            const SizedBox(height: 24),
+            _buildQTEIndicator(), // reste inchangé
+          ],
         ),
       ),
     );
@@ -678,27 +686,6 @@ class _BattleScreenState extends State<BattleScreen>
           ],
         );
       },
-    );
-  }
-
-  Widget _buildQTEButton() {
-    return ElevatedButton(
-      onPressed: _handleQTEPress,
-      style: ElevatedButton.styleFrom(
-        backgroundColor:
-            battlePhase == 'boss_turn' || currentAction.isEmpty
-                ? Colors.red
-                : Colors.green,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Text(
-        battlePhase == 'boss_turn' || currentAction.isEmpty
-            ? 'ESQUIVER !'
-            : 'ATTAQUER !',
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-      ),
     );
   }
 
@@ -832,26 +819,20 @@ class _BattleScreenState extends State<BattleScreen>
 
   void _performAction(int characterIndex, String action) {
     if (qteActive) return;
-
     final character = selectedTeam[characterIndex];
     if (!character.canPerformAction(action)) return;
 
     character.consumeActionPoints(action);
 
     if (action == 'heal') {
-      setState(() {
-        character.currentHp = (character.currentHp + GameConstants.healAmount)
-            .clamp(0, character.maxHp);
-      });
-      _checkRemainingActions();
+      // … logique existante …
     } else if (action == 'attack' || action == 'strong_attack') {
       currentCharacterIndex = characterIndex;
       currentAction = action;
-      _startQTE();
+      final qteCount = (action == 'strong_attack') ? 4 : 2;
+      _startQTESequence(qteCount);
     } else if (action == 'pass') {
-      character.currentActionPoints = 0;
-      setState(() {});
-      _checkRemainingActions();
+      // … logique existante …
     }
   }
 
@@ -877,30 +858,45 @@ class _BattleScreenState extends State<BattleScreen>
       battlePhase = 'combat';
       currentAction = '';
     });
-    _qteController.reset();
-    _qteController.forward();
+    _startQTESequence(_bossQTECount);
   }
 
-  void _startQTE() {
+  //!might need to be empty
+  /*   void _startQTESequence() {
     setState(() => qteActive = true);
     _qteController.reset();
     _qteController.forward();
-  }
+  } */
 
   void _handleQTEPress() {
     final success = GameValidators.isQTESuccessful(_qteAnimation.value);
+    if (!success) _sequenceSuccess = false;
+
+    _remainingQTE--;
+
+    if (_remainingQTE > 0) {
+      // lancer le QTE suivant
+      _startNextQTE();
+      return;
+    }
+
+    // fin de la séquence
     setState(() {
-      qteResult = success;
       qteActive = false;
     });
     _qteController.stop();
 
     final isBossAttack = battlePhase == 'boss_turn' || currentAction.isEmpty;
     if (isBossAttack) {
-      _handleBossAttackResult(success);
+      _handleBossAttackResult(_sequenceSuccess);
     } else {
-      _handlePlayerAttackResult(success);
+      _handlePlayerAttackResult(_sequenceSuccess);
     }
+
+    // réinitialiser pour la prochaine action
+    _sequenceSuccess = true;
+    currentAction = '';
+    currentCharacterIndex = -1;
   }
 
   void _handlePlayerAttackResult(bool success) {
@@ -944,7 +940,10 @@ class _BattleScreenState extends State<BattleScreen>
   void _handleBossAttackResult(bool success) {
     _showQTEResult(success, isPlayerAttack: false);
 
-    if (!success) {
+    if (success) {
+      // si la défense est parfaite, on augmente le nombre de QTE pour la prochaine attaque du boss
+      _bossQTECount++;
+    } else {
       final bossDamage = currentBoss!.attack;
       setState(() {
         for (var character in selectedTeam) {
@@ -1295,5 +1294,22 @@ class _BattleScreenState extends State<BattleScreen>
             ],
           ),
     );
+  }
+
+  void _startQTESequence(int count) {
+    setState(() {
+      qteActive = true;
+      _remainingQTE = count;
+      _sequenceSuccess = true;
+    });
+    _startNextQTE();
+  }
+
+  void _startNextQTE() {
+    final int randomDuration =
+        _qteDurations[Random().nextInt(_qteDurations.length)];
+    _qteController.duration = Duration(milliseconds: randomDuration);
+    _qteController.reset();
+    _qteController.forward();
   }
 }

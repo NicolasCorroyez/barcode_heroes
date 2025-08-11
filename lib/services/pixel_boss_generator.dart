@@ -2262,9 +2262,11 @@ class PixelBossGenerator {
   }
 
   static int _getTemplateIndex(int level) {
-    if (level <= 3) return 1; // Ogre
-    if (level <= 6) return 2; // Dragon
-    return 1; // Par défaut
+    // Nombre total de templates disponibles (clé du map bossTemplates)
+    final templateCount = bossTemplates.length; // ici 3
+    // Cycle les templates en fonction du niveau : 1,2,3,1,2,3,...
+    final index = ((level - 1) % templateCount) + 1;
+    return index;
   }
 
   static Map<int, Color> _generateBossColors(Boss boss, int templateIndex) {
